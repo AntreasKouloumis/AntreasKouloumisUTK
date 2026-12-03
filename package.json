@@ -1,6 +1,6 @@
 {
   "name": "com.antreaskouloumis.utk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "AntreasKouloumis UTK",
   "description": "Antreas Kouloumis' Unity toolkit: animation handlers, cache, catalog and index collections, extension and utility libraries, 3D layout groups, inspector attributes and drawers, folder colour coding, script templates and helper sprites.",
   "unity": "6000.0",

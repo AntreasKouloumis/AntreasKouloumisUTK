@@ -21,8 +21,8 @@ namespace AntreasKouloumis.Libraries.Editors.LiveEdit {
         public const string PackageName = "com.antreaskouloumis.utk";
         public const string RepoUrl = "https://github.com/AntreasKouloumis/AntreasKouloumisUTK.git";
 
-        private const string DialogTitle = "AntreasKouloumis UTK";
-        private const string MenuRoot = "Tools/AntreasKouloumis UTK/";
+        internal const string DialogTitle = "AntreasKouloumis UTK";
+        internal const string MenuRoot = "Tools/AntreasKouloumis UTK/";
         private const string ClonePathKey = "AntreasKouloumis.UTK.LocalClonePath";
         private const string LastReleaseKey = "AntreasKouloumis.UTK.LastRelease";
 
@@ -146,6 +146,38 @@ namespace AntreasKouloumis.Libraries.Editors.LiveEdit {
             Debug.Log($"UTK: now on released {target}.");
         }
 
+        [MenuItem(MenuRoot + "Push Live Changes...", false, 10)]
+        private static void PushLiveChanges() => UtkPushWindow.Open();
+
+        [MenuItem(MenuRoot + "Discard Live Changes", false, 11)]
+        public static void DiscardLiveChanges() {
+            string clone = LocalClonePath;
+            RunGit("status --porcelain", clone, out string status);
+            int changed = string.IsNullOrWhiteSpace(status) ? 0 : status.Trim().Split('\n').Length;
+
+            string message = changed == 0
+                ? "No uncommitted changes in the UTK clone.\n\nSwitch back to the released version?"
+                : $"Permanently discard {changed} changed file(s) in the UTK clone, including new files, and switch back to the released version?\n\nThis cannot be undone.";
+
+            if (!EditorUtility.DisplayDialog(DialogTitle, message, changed == 0 ? "Switch" : "Discard", "Cancel")) return;
+
+            if (changed > 0) {
+                RunGit("reset --hard HEAD", clone, out string resetOutput);
+                RunGit("clean -fd", clone, out string cleanOutput);
+                Debug.Log($"UTK: discarded live changes.\n{resetOutput}{cleanOutput}");
+            }
+
+            UseReleased();
+        }
+
+        [MenuItem(MenuRoot + "Push Live Changes...", true)]
+        private static bool CanPush() => HasLiveClone;
+
+        [MenuItem(MenuRoot + "Discard Live Changes", true)]
+        private static bool CanDiscard() => HasLiveClone;
+
+        private static bool HasLiveClone => IsLive && Directory.Exists(Path.Combine(LocalClonePath, ".git"));
+
         [MenuItem(MenuRoot + "Edit Live", true)]
         private static bool CanGoLive() => !IsLive;
 
@@ -165,7 +197,7 @@ namespace AntreasKouloumis.Libraries.Editors.LiveEdit {
 
         #region Internal Methods
 
-        private static string ReadDependency() {
+        internal static string ReadDependency() {
             if (!File.Exists(ManifestPath)) return null;
 
             Match match = Regex.Match(File.ReadAllText(ManifestPath), "\"" + Regex.Escape(PackageName) + "\"\\s*:\\s*\"([^\"]*)\"");
@@ -173,7 +205,7 @@ namespace AntreasKouloumis.Libraries.Editors.LiveEdit {
             return match.Success ? match.Groups[1].Value : null;
         }
 
-        private static void WriteDependency(string value) {
+        internal static void WriteDependency(string value) {
             string json = File.ReadAllText(ManifestPath);
             string pattern = "(\"" + Regex.Escape(PackageName) + "\"\\s*:\\s*\")([^\"]*)(\")";
 
@@ -199,7 +231,7 @@ namespace AntreasKouloumis.Libraries.Editors.LiveEdit {
         private static string WithTrailingSlash(string path) =>
             path.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal) ? path : path + Path.DirectorySeparatorChar;
 
-        private static bool RunGit(string arguments, string workingDirectory, out string output) {
+        internal static bool RunGit(string arguments, string workingDirectory, out string output) {
             try {
                 var info = new ProcessStartInfo("git", arguments) {
                     WorkingDirectory = workingDirectory,
